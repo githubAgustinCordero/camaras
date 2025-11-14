@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Centro de Monitoreo CCTV</title>
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #222;
+            color: #eee;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .cctv-dashboard {
+            background-color: #333;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 1300px;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #0f0; /* Verde neón para el título */
+            text-shadow: 0 0 8px rgba(0, 255, 0, 0.6);
+            font-weight: 300;
+        }
+        .camera-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .camera-feed-card {
+            background-color: #444;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid #555;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+            position: relative;
+        }
+        .camera-feed-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.3);
+        }
+        .camera-feed-card.active {
+            border-color: #0f0;
+            box-shadow: 0 0 15px rgba(0, 255, 0, 0.6);
+        }
+        .camera-display {
+            width: 100%;
+            height: 200px; /* Altura fija para los feeds */
+            background-color: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5em;
+            color: #888;
+            border-bottom: 1px solid #555;
+            position: relative;
+        }
+        .camera-status-overlay {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background-color: rgba(0,0,0,0.7);
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 0.8em;
+            color: #fff;
+            z-index: 10;
+        }
+        .camera-status-overlay.recording {
+            background-color: #e74c3c; /* Rojo para grabar */
+        }
+        .camera-info {
+            padding: 15px;
+            text-align: left;
+        }
+        .camera-info h3 {
+            margin-top: 0;
+            margin-bottom: 5px;
+            color: #0f0; /* Verde neón para nombres */
+        }
+        .camera-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .camera-controls button {
+            background-color: #555;
+            color: #eee;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+            font-size: 0.9em;
+        }
+        .camera-controls button:hover {
+            background-color: #777;
+        }
+        .camera-controls .power-btn.on {
+            background-color: #28a745; /* Verde para encendido */
+        }
+        .camera-controls .power-btn.on:hover {
+            background-color: #218838;
+        }
+        .camera-controls .power-btn.off {
+            background-color: #dc3545; /* Rojo para apagado */
+        }
+        .camera-controls .power-btn.off:hover {
+            background-color: #c82333;
+        }
+        .camera-controls .record-btn.recording {
+            background-color: #e74c3c; /* Rojo para grabando */
+        }
+        .camera-controls .record-btn.recording:hover {
+            background-color: #c0392b;
+        }
+
+        /* Modal para vista ampliada */
+        .modal {
+            display: none; /* Oculto por defecto */
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.9);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background-color: #333;
+            margin: auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 900px;
+            border-radius: 10px;
+            position: relative;
+            text-align: center;
+        }
+        .close-button {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .close-button:hover,
+        .close-button:focus {
+            color: #fff;
+            text-decoration: none;
+        }
+        .modal-camera-display {
+            width: 100%;
+            height: 500px; /* Mayor altura en el modal */
+            background-color: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2em;
+            color: #888;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        .modal-camera-info h3 {
+            color: #0f0;
+            margin-top: 0;
+        }
+        .modal-camera-controls button {
+            background-color: #555;
+            color: #eee;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+            margin: 0 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="cctv-dashboard">
+        <h1>Centro de Monitoreo de CCTV</h1>
+        <div class="camera-grid" id="cameraGrid">
+            </div>
+    </div>
+
+    <div id="cameraModal" class="modal">
+        <div class="modal-content">
+            <span class="close-button" onclick="closeModal()">&times;</span>
+            <div class="modal-camera-display" id="modalCameraDisplay">
+                <span class="camera-status-overlay" id="modalCameraOverlay">Offline</span>
+                <span>Cámara seleccionada</span>
+            </div>
+            <div class="modal-camera-info">
+                <h3 id="modalCameraName">Cámara</h3>
+                <p id="modalCameraStatus">Estado: Offline</p>
+                <div class="modal-camera-controls">
+                    <button class="power-btn" id="modalPowerBtn">Encender</button>
+                    <button class="record-btn" id="modalRecordBtn">Grabar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const cameraGrid = document.getElementById('cameraGrid');
+        const cameraModal = document.getElementById('cameraModal');
+        const modalCameraDisplay = document.getElementById('modalCameraDisplay');
+        const modalCameraName = document.getElementById('modalCameraName');
+        const modalCameraStatus = document.getElementById('modalCameraStatus');
+        const modalCameraOverlay = document.getElementById('modalCameraOverlay');
+        const modalPowerBtn = document.getElementById('modalPowerBtn');
+        const modalRecordBtn = document.getElementById('modalRecordBtn');
+
+        // Estado de las cámaras
+        let cameras = [
+            { id: 1, name: "Entrada Principal", isOn: false, isRecording: false },
+            { id: 2, name: "Salón", isOn: true, isRecording: false },
+            { id: 3, name: "Jardín Trasero", isOn: false, isRecording: false },
+            { id: 4, name: "Garaje", isOn: true, isRecording: true },
+            { id: 5, name: "Cocina", isOn: true, isRecording: false },
+            { id: 6, name: "Pasillo Superior", isOn: false, isRecording: false }
+        ];
+
+        let activeCameraId = null; // Para saber qué cámara está en el modal
+
+        function renderCameras() {
+            cameraGrid.innerHTML = ''; // Limpiar la cuadrícula
+            cameras.forEach(camera => {
+                const card = document.createElement('div');
+                card.classList.add('camera-feed-card');
+                if (camera.isOn) card.classList.add('active'); // Clase visual para cámaras activas
+
+                card.innerHTML = `
+                    <div class="camera-display" data-camera-id="${camera.id}">
+                        <span class="camera-status-overlay ${camera.isRecording ? 'recording' : ''}">
+                            ${camera.isOn ? (camera.isRecording ? 'GRABANDO' : 'EN VIVO') : 'OFFLINE'}
+                        </span>
+                        <span>${camera.isOn ? 'STREAMING...' : 'CÁMARA APAGADA'}</span>
+                    </div>
+                    <div class="camera-info">
+                        <h3>${camera.name}</h3>
+                        <p class="camera-overall-status">Estado: ${camera.isOn ? 'Encendido' : 'Apagado'} ${camera.isRecording ? ' | Grabando' : ''}</p>
+                        <div class="camera-controls">
+                            <button class="power-btn ${camera.isOn ? 'on' : 'off'}" data-camera-id="${camera.id}">
+                                ${camera.isOn ? 'Apagar' : 'Encender'}
+                            </button>
+                            <button class="record-btn ${camera.isRecording ? 'recording' : ''}" data-camera-id="${camera.id}" ${!camera.isOn ? 'disabled' : ''}>
+                                ${camera.isRecording ? 'Detener Grab.' : 'Grabar'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+                cameraGrid.appendChild(card);
+            });
+
+            addEventListeners();
+        }
+
+        function addEventListeners() {
+            // Eventos para los botones de Encendido/Apagado
+            document.querySelectorAll('.power-btn').forEach(button => {
+                button.onclick = (event) => {
+                    const cameraId = parseInt(event.target.dataset.cameraId);
+                    togglePower(cameraId);
+                    event.stopPropagation(); // Evita que se abra el modal
+                };
+            });
+
+            // Eventos para los botones de Grabar/Detener
+            document.querySelectorAll('.record-btn').forEach(button => {
+                button.onclick = (event) => {
+                    const cameraId = parseInt(event.target.dataset.cameraId);
+                    toggleRecord(cameraId);
+                    event.stopPropagation(); // Evita que se abra el modal
+                };
+            });
+
+            // Eventos para abrir el modal al hacer clic en el display de la cámara
+            document.querySelectorAll('.camera-display').forEach(display => {
+                display.onclick = (event) => {
+                    const cameraId = parseInt(event.target.closest('.camera-display').dataset.cameraId);
+                    openModal(cameraId);
+                };
+            });
+        }
+
+        function togglePower(id) {
+            const camera = cameras.find(c => c.id === id);
+            if (camera) {
+                camera.isOn = !camera.isOn;
+                if (!camera.isOn) { // Si se apaga, también se detiene la grabación
+                    camera.isRecording = false;
+                }
+                renderCameras();
+                if (activeCameraId === id) { // Si la cámara está en el modal, actualiza el modal
+                    openModal(id); // Re-renderiza el modal
+                }
+            }
+        }
+
+        function toggleRecord(id) {
+            const camera = cameras.find(c => c.id === id);
+            if (camera && camera.isOn) { // Solo se puede grabar si la cámara está encendida
+                camera.isRecording = !camera.isRecording;
+                renderCameras();
+                if (activeCameraId === id) { // Si la cámara está en el modal, actualiza el modal
+                    openModal(id); // Re-renderiza el modal
+                }
+            }
+        }
+
+        function openModal(id) {
+            activeCameraId = id;
+            const camera = cameras.find(c => c.id === id);
+
+            if (camera) {
+                modalCameraName.textContent = camera.name;
+                modalCameraStatus.textContent = `Estado: ${camera.isOn ? 'Encendido' : 'Apagado'} ${camera.isRecording ? ' | Grabando' : ''}`;
+                modalCameraDisplay.innerHTML = `
+                    <span class="camera-status-overlay ${camera.isRecording ? 'recording' : ''}" id="modalCameraOverlay">
+                        ${camera.isOn ? (camera.isRecording ? 'GRABANDO' : 'EN VIVO') : 'OFFLINE'}
+                    </span>
+                    <span>${camera.isOn ? 'STREAMING DE ' + camera.name : 'CÁMARA APAGADA'}</span>
+                `;
+
+                modalPowerBtn.textContent = camera.isOn ? 'Apagar' : 'Encender';
+                modalPowerBtn.classList.toggle('on', camera.isOn);
+                modalPowerBtn.classList.toggle('off', !camera.isOn);
+                modalPowerBtn.onclick = () => {
+                    togglePower(activeCameraId);
+                };
+
+                modalRecordBtn.textContent = camera.isRecording ? 'Detener Grab.' : 'Grabar';
+                modalRecordBtn.classList.toggle('recording', camera.isRecording);
+                modalRecordBtn.disabled = !camera.isOn; // Deshabilita grabar si la cámara está apagada
+                modalRecordBtn.onclick = () => {
+                    toggleRecord(activeCameraId);
+                };
+
+                cameraModal.style.display = 'flex'; // Mostrar el modal
+            }
+        }
+
+        function closeModal() {
+            cameraModal.style.display = 'none';
+            activeCameraId = null; // Reiniciar la cámara activa
+        }
+
+        // Renderizar las cámaras al cargar la página
+        renderCameras();
+    </script>
+</body>
+</html>
